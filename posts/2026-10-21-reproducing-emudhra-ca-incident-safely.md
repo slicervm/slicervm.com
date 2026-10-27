@@ -3,6 +3,7 @@ title: "Eight bits of trust, one disposable microVM"
 date: "2026-10-21T12:00:00Z"
 excerpt: "Private keys of Indian digital certification authority eMudhra were compromised. We simulated a MITM attack with its keys in an isolated Slicer microVM."
 author: "Alex Ellis"
+image: "/images/emudhra-forensics-background.png"
 tags:
   - "security"
   - "microvms"

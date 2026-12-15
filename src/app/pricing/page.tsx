@@ -774,7 +774,7 @@ export default function Pricing() {
             </div>
             <div className="flex items-start gap-2.5">
               <Check className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-              <span className="text-sm">Invoicing via SWIFT or ACH</span>
+              <span className="text-sm">Invoicing via SWIFT (USD or GBP)</span>
             </div>
             <div className="flex items-start gap-2.5">
               <Check className="h-4 w-4 text-primary shrink-0 mt-0.5" />

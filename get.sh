@@ -15,6 +15,7 @@ INSTALL_QEMU=false
 ZFS_DEV=""
 DEVMAPPER_DEV=""
 OVERWRITE=false
+FORCE="${FORCE:-}"
 
 while [[ $# -gt 0 ]]; do
     case $1 in
@@ -44,6 +45,10 @@ while [[ $# -gt 0 ]]; do
             INSTALL_QEMU=true
             shift
             ;;
+        --force)
+            FORCE=1
+            shift
+            ;;
         --help|-h)
             echo "Usage: $0 [OPTIONS]"
             echo ""
@@ -54,6 +59,9 @@ while [[ $# -gt 0 ]]; do
             echo "                        Optionally specify block device (e.g. /dev/sdb1)"
             echo "  --qemu                Install QEMU backend dependencies"
             echo "  --overwrite           Overwrite existing disk"
+            echo "  --force               Reinstall CNI plugins, tc-redirect-tap, containerd,"
+            echo "                        firecracker, and cloud-hypervisor even if present"
+            echo "                        (or set FORCE=1). Stop Slicer and its VMs first."
             echo "  --help, -h            Show this help message"
             echo ""
             echo "Examples:"
@@ -65,6 +73,7 @@ while [[ $# -gt 0 ]]; do
             echo "  $0 --qemu                    # Install QEMU backend dependencies"
             echo "  $0 --devmapper --zfs         # Install with both storage backends"
             echo "  $0 --zfs /dev/sdb1 --overwrite  # Overwrite existing disks"
+            echo "  $0 --force                   # Reinstall dependencies to pinned versions"
             exit 0
             ;;
         *)
@@ -79,6 +88,12 @@ if [ "$OSTYPE" = "linux-gnu" ] && [ "$(id -u)" -ne 0 ]; then
     echo "The installation must be run as sudo or root"
     exit 1
 fi
+
+# needs_install returns true when a binary is missing, or when FORCE=1 asks
+# for dependencies to be reinstalled at the versions pinned below.
+needs_install() {
+    [ "$FORCE" = "1" ] || ! [ -e "$1" ]
+}
 
 ensure_slicer_group() {
     if getent group slicer >/dev/null 2>&1; then
@@ -442,7 +457,7 @@ check_kvm() {
 install_cni() {
     echo "Installing CNI plugins"
 
-    if ! [ -e  /opt/cni/bin/firewall ]; then
+    if needs_install /opt/cni/bin/firewall; then
         arkade system install cni --version ${CNI_VERSION} --path /opt/cni/bin --progress=false
 
         # Make a config folder for CNI definitions
@@ -835,7 +850,7 @@ install_zvol_snapshotter() {
 }
 
 install_tctap() {
-    if ! [ -e  /opt/cni/bin/tc-redirect-tap ]; then
+    if needs_install /opt/cni/bin/tc-redirect-tap; then
         arkade system install tc-redirect-tap --version ${TC_TAP_VERSION} --path /opt/cni/bin --progress=false
     fi
 }
@@ -843,7 +858,7 @@ install_tctap() {
 install_containerd() {
     echo "Installing containerd"
 
-    if ! [ -e /usr/local/bin/containerd ]; then
+    if needs_install /usr/local/bin/containerd; then
         arkade system install containerd --version v${CONTAINERD_VERSION} --systemd=true --progress=false
     else
      echo "Found containerd version $(containerd -version)"
@@ -927,7 +942,7 @@ EOF
 }
 
 install_firecracker() {
-    if ! [ -e /usr/local/bin/firecracker ] ; then
+    if needs_install /usr/local/bin/firecracker; then
 
         # Install forked/patched Firecracker when PVM is found
         if grep -q "kvm_pvm" /proc/modules; then
@@ -947,7 +962,7 @@ install_firecracker() {
 }
 
 install_cloudhypervisor() {
-    if ! [ -e /usr/local/bin/cloud-hypervisor ]; then
+    if needs_install /usr/local/bin/cloud-hypervisor; then
         echo "Installing cloud-hypervisor"
 
         # Unlike with firecracker, the version of cloud-hypervisor is not pinned.

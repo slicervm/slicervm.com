@@ -73,7 +73,7 @@ while [[ $# -gt 0 ]]; do
             echo "  $0 --qemu                    # Install QEMU backend dependencies"
             echo "  $0 --devmapper --zfs         # Install with both storage backends"
             echo "  $0 --zfs /dev/sdb1 --overwrite  # Overwrite existing disks"
-            echo "  $0 --force                   # Reinstall dependencies to pinned versions"
+            echo "  $0 --force                   # Reinstall dependencies even if present"
             exit 0
             ;;
         *)
@@ -459,11 +459,13 @@ install_cni() {
 
     if needs_install /opt/cni/bin/firewall; then
         arkade system install cni --version ${CNI_VERSION} --path /opt/cni/bin --progress=false
+    fi
 
-        # Make a config folder for CNI definitions
-        mkdir -p /etc/cni/net.d
+    # Make a config folder for CNI definitions
+    mkdir -p /etc/cni/net.d
 
-        # Make an initial loopback configuration
+    # Make an initial loopback configuration, leaving any existing one alone
+    if ! [ -e /etc/cni/net.d/99-loopback.conf ]; then
         sh -c 'cat >/etc/cni/net.d/99-loopback.conf<<EOF
 {
     "cniVersion": "0.3.1",

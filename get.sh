@@ -867,19 +867,45 @@ install_containerd() {
     fi
 }
 
-# docker_containerd_installed returns true when Docker's containerd.io
-# package owns containerd. Slicer works with Docker's containerd, and
-# installing a second copy would make both installers fight over
-# containerd.service, swapping the version Docker runs on.
-docker_containerd_installed() {
-    if command -v dpkg-query >/dev/null 2>&1 && \
-        dpkg-query -W -f='${Status}' containerd.io 2>/dev/null | grep -q "install ok installed"; then
+# packaged_containerd_installed returns true when the OS package manager
+# owns /usr/bin/containerd, i.e. Docker's containerd.io or a distribution
+# containerd package. Slicer works with that containerd, and installing a
+# second copy would make both installers fight over containerd.service,
+# swapping the version Docker runs on after each restart.
+packaged_containerd_installed() {
+    local bin=/usr/bin/containerd
+    [ -x "$bin" ] || return 1
+    if command -v dpkg-query >/dev/null 2>&1 && dpkg-query -S "$bin" >/dev/null 2>&1; then
         return 0
     fi
-    if command -v rpm >/dev/null 2>&1 && rpm -q containerd.io >/dev/null 2>&1; then
+    if command -v rpm >/dev/null 2>&1 && rpm -qf "$bin" >/dev/null 2>&1; then
+        return 0
+    fi
+    if command -v pacman >/dev/null 2>&1 && pacman -Qo "$bin" >/dev/null 2>&1; then
         return 0
     fi
     return 1
+}
+
+use_packaged_containerd() {
+    echo "Using the packaged containerd: $(/usr/bin/containerd --version)"
+
+    # Hosts that ran an older get.sh may also have Slicer's own containerd,
+    # with containerd.service pointing at it. Replacing a running containerd
+    # is unsafe to do automatically, so explain how to switch back.
+    if [ -e /usr/local/bin/containerd ] && \
+        systemctl cat containerd 2>/dev/null | grep -q '^ExecStart=/usr/local/bin/containerd'; then
+        echo ""
+        echo "WARNING: containerd.service runs /usr/local/bin/containerd, installed by an"
+        echo "earlier get.sh, rather than the packaged /usr/bin/containerd. To switch back,"
+        echo "stop Slicer and its VMs, then reinstall the containerd package to restore its"
+        echo "unit and remove the extra binary, for example on Debian/Ubuntu:"
+        echo ""
+        echo "  sudo apt-get install --reinstall containerd.io   # or: containerd"
+        echo "  sudo rm /usr/local/bin/containerd"
+        echo "  sudo systemctl daemon-reload && sudo systemctl restart containerd"
+        echo ""
+    fi
 }
 
 install_fwd() {
@@ -1022,8 +1048,8 @@ configure_slicer_group_access
 install_core_packages
 install_cni
 install_tctap
-if docker_containerd_installed; then
-    echo "Docker's containerd.io package is installed, using its containerd: $(containerd --version)"
+if packaged_containerd_installed; then
+    use_packaged_containerd
 else
     install_containerd
 fi

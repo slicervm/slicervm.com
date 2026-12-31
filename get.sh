@@ -863,6 +863,14 @@ install_containerd() {
 
     if needs_install /usr/local/bin/containerd; then
         arkade system install containerd --version v${CONTAINERD_VERSION} --systemd=true --progress=false
+
+        # arkade swaps the binary in place, but a running containerd keeps
+        # executing the old, deleted one until it restarts. Slicer VMs keep
+        # running across a containerd restart.
+        if systemctl is-active --quiet containerd; then
+            systemctl daemon-reload
+            systemctl restart containerd
+        fi
     else
      echo "Found containerd version $(containerd -version)"
     fi

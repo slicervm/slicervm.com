@@ -57,6 +57,11 @@ jobs:
           # Ensure we're building for custom domain
           GITHUB_PAGES_CUSTOM_DOMAIN: "slicervm.com"
 
+      # Serve the installer at https://slicervm.com/get.sh as well as
+      # https://get.slicervm.com, which redirects to the raw file on GitHub.
+      - name: Publish get.sh
+        run: cp get.sh out/get.sh
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:

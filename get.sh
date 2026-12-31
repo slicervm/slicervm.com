@@ -890,6 +890,10 @@ packaged_containerd_installed() {
 use_packaged_containerd() {
     echo "Using the packaged containerd: $(/usr/bin/containerd --version)"
 
+    # A distribution package may leave the service disabled or stopped.
+    systemctl enable --now containerd
+    systemctl is-active --quiet containerd
+
     # Hosts that ran an older get.sh may also have Slicer's own containerd,
     # with containerd.service pointing at it. Replacing a running containerd
     # is unsafe to do automatically, so explain how to switch back.

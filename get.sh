@@ -62,6 +62,7 @@ while [[ $# -gt 0 ]]; do
             echo "  --force               Reinstall CNI plugins, tc-redirect-tap, containerd,"
             echo "                        firecracker, and cloud-hypervisor even if present"
             echo "                        (or set FORCE=1). Stop Slicer and its VMs first."
+            echo "                        A packaged containerd, such as Docker's, is kept."
             echo "  --help, -h            Show this help message"
             echo ""
             echo "Examples:"

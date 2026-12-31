@@ -919,8 +919,9 @@ net.ipv4.ip_forward = 1
 net.ipv4.conf.all.forwarding = 1
 EOF
 
-    sudo sysctl --system
-    sudo sysctl net.ipv4.ip_forward
+    # Apply only Slicer's settings. "sysctl --system" fails the whole
+    # install when any other file on the host sets an unsupported key.
+    sudo sysctl -p /etc/sysctl.d/99-slicer.conf
 }
 
 configure_network_management() {

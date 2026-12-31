@@ -161,8 +161,10 @@ print_group_access_message() {
 
 echo "Downloading and installing Slicer..."
 
-# Install arkade
-if ! [ -e /usr/local/bin/arkade ]; then
+# Install arkade. Under FORCE, update it too: arkade 0.12.3 and newer
+# replace system binaries atomically, so upgrades don't fail with
+# "text file busy" while the old binary is still running.
+if needs_install /usr/local/bin/arkade; then
     curl -sLS https://get.arkade.dev | sh
 fi
 
@@ -186,11 +188,14 @@ fi
 
 # If we're on Linux, perform an installation of server-side
 # components.
-export CNI_VERSION="v1.8.0"
-export CONTAINERD_VERSION="1.7.25"
+export CNI_VERSION="v1.10.0"
+export CONTAINERD_VERSION="2.4.4"
 export ARCH=$(uname -p)
-export FIRECRACKER_VER="1.15.1"
+export FIRECRACKER_VER="1.19.0"
 export TC_TAP_VERSION="2024-02-14-1230"
+# cloud-hypervisor v55.0 needs KVM_CAP_USER_MEMORY2, i.e. host kernel 6.8+.
+# v50.1 and newer need Slicer to declare its disks as raw (openfaasltd/slicer#207).
+export CLOUD_HYPERVISOR_VERSION="v54.2"
 export DEBIAN_FRONTEND=noninteractive
 
 detect_os() {
@@ -1022,8 +1027,7 @@ install_cloudhypervisor() {
     if needs_install /usr/local/bin/cloud-hypervisor; then
         echo "Installing cloud-hypervisor"
 
-        # Unlike with firecracker, the version of cloud-hypervisor is not pinned.
-        CI=1 arkade get cloud-hypervisor
+        CI=1 arkade get cloud-hypervisor --version ${CLOUD_HYPERVISOR_VERSION}
         chmod +x $HOME/.arkade/bin/cloud-hypervisor
         sudo mv $HOME/.arkade/bin/cloud-hypervisor /usr/local/bin/
     else

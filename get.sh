@@ -867,6 +867,21 @@ install_containerd() {
     fi
 }
 
+# docker_containerd_installed returns true when Docker's containerd.io
+# package owns containerd. Slicer works with Docker's containerd, and
+# installing a second copy would make both installers fight over
+# containerd.service, swapping the version Docker runs on.
+docker_containerd_installed() {
+    if command -v dpkg-query >/dev/null 2>&1 && \
+        dpkg-query -W -f='${Status}' containerd.io 2>/dev/null | grep -q "install ok installed"; then
+        return 0
+    fi
+    if command -v rpm >/dev/null 2>&1 && rpm -q containerd.io >/dev/null 2>&1; then
+        return 0
+    fi
+    return 1
+}
+
 install_fwd() {
     cat <<'EOF' | sudo tee /etc/sysctl.d/99-slicer.conf
 net.ipv4.ip_forward = 1
@@ -1007,7 +1022,11 @@ configure_slicer_group_access
 install_core_packages
 install_cni
 install_tctap
-install_containerd
+if docker_containerd_installed; then
+    echo "Docker's containerd.io package is installed, using its containerd: $(containerd --version)"
+else
+    install_containerd
+fi
 install_fwd
 configure_network_management
 
